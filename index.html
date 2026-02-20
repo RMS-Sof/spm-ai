@@ -1,0 +1,1478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Software Project Management</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=JetBrains+Mono:wght@300;400;600&family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c10;
+    --surface: #111318;
+    --border: #1e2330;
+    --accent: #e8ff47;
+    --accent2: #47b8ff;
+    --accent3: #ff6b6b;
+    --text: #e8eaf0;
+    --muted: #5a6070;
+    --card: #14171f;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Outfit', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* ─── Slideshow Container ─── */
+  .deck { width: 100%; height: 100vh; position: relative; }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 60px;
+    opacity: 0;
+    transform: translateX(60px);
+    transition: opacity .45s cubic-bezier(.4,0,.2,1), transform .45s cubic-bezier(.4,0,.2,1);
+    pointer-events: none;
+  }
+  .slide.active {
+    opacity: 1;
+    transform: translateX(0);
+    pointer-events: all;
+  }
+  .slide.exit {
+    opacity: 0;
+    transform: translateX(-60px);
+  }
+
+  /* ─── Noise Texture Overlay ─── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.5;
+  }
+
+  /* ─── Corner Labels ─── */
+  .slide-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    position: absolute;
+    top: 28px;
+    left: 40px;
+  }
+  .slide-counter {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    position: absolute;
+    top: 28px;
+    right: 40px;
+  }
+
+  /* ─── Progress Bar ─── */
+  .progress-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    background: var(--accent);
+    transition: width .45s cubic-bezier(.4,0,.2,1);
+    z-index: 999;
+    box-shadow: 0 0 12px var(--accent);
+  }
+
+  /* ─── Navigation ─── */
+  .nav {
+    position: fixed;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 12px;
+    z-index: 999;
+    align-items: center;
+  }
+  .nav-btn {
+    width: 44px; height: 44px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 18px;
+    cursor: pointer;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all .2s;
+    font-family: inherit;
+  }
+  .nav-btn:hover { background: var(--border); border-color: var(--accent); color: var(--accent); }
+  .nav-dots {
+    display: flex; gap: 6px; align-items: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    max-width: 300px;
+    overflow: hidden;
+  }
+  .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+    cursor: pointer;
+    transition: all .2s;
+    flex-shrink: 0;
+  }
+  .dot.active { background: var(--accent); transform: scale(1.4); }
+
+  /* ─── Typography ─── */
+  .eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.25em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+  .headline {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(2.5rem, 6vw, 5rem);
+    line-height: 1.05;
+    color: var(--text);
+    text-align: center;
+    margin-bottom: 24px;
+  }
+  .headline em { color: var(--accent); font-style: italic; }
+  .subline {
+    font-size: 1.1rem;
+    color: var(--muted);
+    text-align: center;
+    max-width: 640px;
+    line-height: 1.7;
+    font-weight: 300;
+  }
+
+  /* ─── Section Header ─── */
+  .section-header {
+    display: flex;
+    align-items: flex-start;
+    width: 100%;
+    max-width: 960px;
+    gap: 32px;
+    margin-bottom: 40px;
+  }
+  .section-num {
+    font-family: 'DM Serif Display', serif;
+    font-size: 5rem;
+    color: var(--border);
+    line-height: 1;
+    flex-shrink: 0;
+    margin-top: -8px;
+  }
+  .section-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 2.4rem;
+    line-height: 1.15;
+  }
+  .section-title em { color: var(--accent); font-style: italic; }
+  .section-sub {
+    font-size: 0.95rem;
+    color: var(--muted);
+    line-height: 1.65;
+    margin-top: 8px;
+    max-width: 540px;
+    font-weight: 300;
+  }
+
+  /* ─── Cards / Grid ─── */
+  .grid { display: grid; gap: 16px; width: 100%; max-width: 960px; }
+  .grid-2 { grid-template-columns: repeat(2, 1fr); }
+  .grid-3 { grid-template-columns: repeat(3, 1fr); }
+  .grid-4 { grid-template-columns: repeat(4, 1fr); }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    transition: border-color .2s;
+  }
+  .card:hover { border-color: var(--accent); }
+  .card-icon {
+    font-size: 1.8rem;
+    margin-bottom: 12px;
+    display: block;
+  }
+  .card-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: var(--text);
+  }
+  .card-body {
+    font-size: 0.85rem;
+    color: var(--muted);
+    line-height: 1.6;
+    font-weight: 300;
+  }
+
+  /* ─── Accent Card ─── */
+  .accent-card {
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+  }
+  .accent-card .card-title, .accent-card .card-body { color: var(--bg); }
+  .accent-card .card-body { opacity: 0.7; }
+
+  .blue-card { background: rgba(71, 184, 255, 0.08); border-color: rgba(71,184,255,0.25); }
+  .blue-card .card-title { color: var(--accent2); }
+
+  .red-card { background: rgba(255,107,107,0.08); border-color: rgba(255,107,107,0.25); }
+  .red-card .card-title { color: var(--accent3); }
+
+  /* ─── Timeline ─── */
+  .timeline { display: flex; flex-direction: column; gap: 0; width: 100%; max-width: 820px; }
+  .tl-item { display: flex; gap: 24px; }
+  .tl-line { display: flex; flex-direction: column; align-items: center; }
+  .tl-dot {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex-shrink: 0;
+    margin-top: 4px;
+    box-shadow: 0 0 8px var(--accent);
+  }
+  .tl-pipe { width: 2px; flex: 1; background: var(--border); min-height: 32px; }
+  .tl-content { padding-bottom: 28px; }
+  .tl-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--accent); letter-spacing: 0.15em; margin-bottom: 4px; }
+  .tl-title { font-weight: 600; font-size: 1rem; margin-bottom: 4px; }
+  .tl-desc { font-size: 0.85rem; color: var(--muted); line-height: 1.55; font-weight: 300; }
+
+  /* ─── Horizontal Steps ─── */
+  .steps { display: flex; align-items: flex-start; gap: 0; width: 100%; max-width: 960px; }
+  .step { flex: 1; position: relative; }
+  .step::after {
+    content: '';
+    position: absolute;
+    top: 16px;
+    right: -1px;
+    width: 100%;
+    height: 2px;
+    background: var(--border);
+    z-index: 0;
+  }
+  .step:last-child::after { display: none; }
+  .step-num {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--bg);
+    font-weight: 800;
+    font-size: 0.8rem;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 12px;
+    position: relative;
+    z-index: 1;
+  }
+  .step-title { font-size: 0.9rem; font-weight: 600; margin-bottom: 6px; }
+  .step-desc { font-size: 0.78rem; color: var(--muted); line-height: 1.55; padding-right: 24px; font-weight: 300; }
+
+  /* ─── Comparison Table ─── */
+  .compare { width: 100%; max-width: 900px; border-collapse: collapse; }
+  .compare th {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    text-align: left;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    text-transform: uppercase;
+  }
+  .compare td {
+    padding: 14px 20px;
+    font-size: 0.88rem;
+    border-bottom: 1px solid var(--border);
+    line-height: 1.5;
+    color: var(--text);
+  }
+  .compare tr:last-child td { border-bottom: none; }
+  .compare tr:hover td { background: var(--surface); }
+  .compare .col-h { font-weight: 600; color: var(--accent2); font-size: 0.9rem; }
+
+  /* ─── Big Quote ─── */
+  .blockquote {
+    border-left: 4px solid var(--accent);
+    padding: 24px 32px;
+    background: var(--card);
+    border-radius: 0 12px 12px 0;
+    max-width: 800px;
+  }
+  .blockquote p {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.5rem;
+    line-height: 1.4;
+    color: var(--text);
+    margin-bottom: 12px;
+  }
+  .blockquote cite {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+  }
+
+  /* ─── Badge ─── */
+  .badge {
+    display: inline-block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    padding: 3px 10px;
+    border-radius: 100px;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+  .badge-blue { border-color: var(--accent2); color: var(--accent2); }
+  .badge-red { border-color: var(--accent3); color: var(--accent3); }
+
+  /* ─── Large stat ─── */
+  .stat { text-align: center; }
+  .stat-num {
+    font-family: 'DM Serif Display', serif;
+    font-size: 5rem;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .stat-label { font-size: 0.85rem; color: var(--muted); margin-top: 8px; font-weight: 300; }
+
+  /* ─── Kanban ─── */
+  .kanban { display: flex; gap: 16px; width: 100%; max-width: 900px; }
+  .kanban-col { flex: 1; }
+  .kanban-col-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    padding: 8px 12px;
+    border-radius: 6px 6px 0 0;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .col-todo { background: rgba(90,96,112,0.25); color: var(--muted); }
+  .col-prog { background: rgba(71,184,255,0.15); color: var(--accent2); }
+  .col-done { background: rgba(232,255,71,0.15); color: var(--accent); }
+  .kanban-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 8px;
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+  .kanban-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  /* ─── Spiral Sprint ─── */
+  .sprint-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 100%; max-width: 900px; }
+
+  /* ─── Pill list ─── */
+  .pill-list { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 820px; }
+  .pill {
+    padding: 10px 20px;
+    border-radius: 100px;
+    border: 1px solid var(--border);
+    font-size: 0.85rem;
+    font-weight: 400;
+    color: var(--text);
+    background: var(--card);
+    transition: all .2s;
+  }
+  .pill:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ─── Two-col layout ─── */
+  .two-col { display: flex; gap: 48px; width: 100%; max-width: 960px; align-items: flex-start; }
+  .col-left { flex: 1; }
+  .col-right { flex: 1; }
+
+  /* ─── Code block ─── */
+  .code-block {
+    background: #0d0f14;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    line-height: 1.7;
+    color: var(--muted);
+    max-width: 860px;
+    width: 100%;
+  }
+  .code-block .kw { color: var(--accent2); }
+  .code-block .str { color: var(--accent); }
+  .code-block .cm { color: #3a4050; }
+
+  /* ─── Cover accent shapes ─── */
+  .bg-shape {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  /* ─── Divider ─── */
+  .divider {
+    width: 48px;
+    height: 3px;
+    background: var(--accent);
+    margin: 16px auto 28px;
+    border-radius: 2px;
+  }
+
+  /* ─── List with icons ─── */
+  .icon-list { list-style: none; display: flex; flex-direction: column; gap: 12px; }
+  .icon-list li { display: flex; align-items: flex-start; gap: 12px; font-size: 0.9rem; line-height: 1.55; }
+  .icon-list li::before {
+    content: '→';
+    color: var(--accent);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  /* ─── Keyboard shortcut hint ─── */
+  .hint {
+    position: fixed;
+    bottom: 32px;
+    right: 40px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    z-index: 999;
+  }
+</style>
+</head>
+<body>
+
+<div class="deck" id="deck">
+
+  <!-- SLIDE 1: COVER -->
+  <div class="slide active" id="slide-1">
+    <svg class="bg-shape" style="top:-80px;right:-80px;opacity:0.04;" width="600" height="600" viewBox="0 0 600 600">
+      <circle cx="300" cy="300" r="280" fill="none" stroke="#e8ff47" stroke-width="2"/>
+      <circle cx="300" cy="300" r="200" fill="none" stroke="#e8ff47" stroke-width="1"/>
+      <circle cx="300" cy="300" r="120" fill="none" stroke="#e8ff47" stroke-width="1"/>
+    </svg>
+    <div class="eyebrow">Master Course — 2024 Edition</div>
+    <div class="headline">Software<br><em>Project</em><br>Management</div>
+    <div class="divider"></div>
+    <div class="subline">A comprehensive guide to concepts, methodologies, and paradigms for delivering software projects successfully — on time, on scope, and on budget.</div>
+    <div style="margin-top:40px;display:flex;gap:12px;">
+      <span class="badge">25 Slides</span>
+      <span class="badge badge-blue">Agile · Waterfall · Scrum</span>
+      <span class="badge badge-red">Risk · Planning · Teams</span>
+    </div>
+    <div class="slide-label">SOFTWARE PROJECT MANAGEMENT</div>
+    <div class="slide-counter">01 / 25</div>
+  </div>
+
+  <!-- SLIDE 2: What is SPM? -->
+  <div class="slide" id="slide-2">
+    <div class="section-header">
+      <div class="section-num">01</div>
+      <div>
+        <div class="section-title">What is Software <em>Project Management?</em></div>
+        <div class="section-sub">The discipline of planning, organizing, and leading software development projects to deliver value within constraints of time, cost, and scope.</div>
+      </div>
+    </div>
+    <div class="grid grid-3" style="max-width:960px;width:100%;">
+      <div class="card">
+        <span class="card-icon">🎯</span>
+        <div class="card-title">Goal-Driven</div>
+        <div class="card-body">Aligns technical execution with business objectives. Every task serves a measurable outcome.</div>
+      </div>
+      <div class="card accent-card">
+        <span class="card-icon">⚖️</span>
+        <div class="card-title">The Iron Triangle</div>
+        <div class="card-body">Balancing Scope, Time, and Cost — change one, and the others are affected. Quality lives at the center.</div>
+      </div>
+      <div class="card">
+        <span class="card-icon">🔄</span>
+        <div class="card-title">Adaptive Process</div>
+        <div class="card-body">Managing uncertainty and complexity through structured processes and continuous feedback loops.</div>
+      </div>
+    </div>
+    <div class="slide-label">FOUNDATIONS</div>
+    <div class="slide-counter">02 / 25</div>
+  </div>
+
+  <!-- SLIDE 3: Project Lifecycle -->
+  <div class="slide" id="slide-3">
+    <div class="section-header" style="margin-bottom:32px;">
+      <div class="section-num">02</div>
+      <div>
+        <div class="section-title">The Project <em>Lifecycle</em></div>
+        <div class="section-sub">Every software project moves through five universal phases, regardless of methodology chosen.</div>
+      </div>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-title">Initiation</div>
+        <div class="step-desc">Define objectives, assess feasibility, identify stakeholders, create the project charter.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-title">Planning</div>
+        <div class="step-desc">Scope definition, WBS creation, scheduling, budgeting, and risk planning.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-title">Execution</div>
+        <div class="step-desc">Development, team coordination, communication, and quality assurance activities.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <div class="step-title">Monitoring</div>
+        <div class="step-desc">Track progress, manage changes, control costs, and measure performance metrics.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">5</div>
+        <div class="step-title">Closure</div>
+        <div class="step-desc">Deliver outputs, document lessons learned, release resources, celebrate wins.</div>
+      </div>
+    </div>
+    <div class="slide-label">LIFECYCLE</div>
+    <div class="slide-counter">03 / 25</div>
+  </div>
+
+  <!-- SLIDE 4: Waterfall -->
+  <div class="slide" id="slide-4">
+    <div class="section-header">
+      <div class="section-num">03</div>
+      <div>
+        <div class="section-title">Waterfall <em>Methodology</em></div>
+        <div class="section-sub">The original sequential model — each phase must be completed before the next begins. Best for stable, well-understood requirements.</div>
+      </div>
+    </div>
+    <div class="timeline">
+      <div class="tl-item">
+        <div class="tl-line"><div class="tl-dot"></div><div class="tl-pipe"></div></div>
+        <div class="tl-content">
+          <div class="tl-label">Phase 1</div>
+          <div class="tl-title">Requirements Analysis</div>
+          <div class="tl-desc">Complete specification of all system requirements before any design begins.</div>
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-line"><div class="tl-dot"></div><div class="tl-pipe"></div></div>
+        <div class="tl-content">
+          <div class="tl-label">Phase 2</div>
+          <div class="tl-title">System Design</div>
+          <div class="tl-desc">Architecture, database schema, UI wireframes, and technical specifications.</div>
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-line"><div class="tl-dot"></div><div class="tl-pipe"></div></div>
+        <div class="tl-content">
+          <div class="tl-label">Phase 3</div>
+          <div class="tl-title">Implementation</div>
+          <div class="tl-desc">Actual coding follows the design documents closely and completely.</div>
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-line"><div class="tl-dot"></div><div class="tl-pipe"></div></div>
+        <div class="tl-content">
+          <div class="tl-label">Phase 4</div>
+          <div class="tl-title">Testing & Integration</div>
+          <div class="tl-desc">Verification against requirements, bug fixing, and system integration testing.</div>
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-line"><div class="tl-dot"></div></div>
+        <div class="tl-content" style="padding-bottom:0">
+          <div class="tl-label">Phase 5</div>
+          <div class="tl-title">Deployment & Maintenance</div>
+          <div class="tl-desc">Release to production and ongoing support through the product lifecycle.</div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-label">METHODOLOGY</div>
+    <div class="slide-counter">04 / 25</div>
+  </div>
+
+  <!-- SLIDE 5: Agile Manifesto -->
+  <div class="slide" id="slide-5">
+    <div class="eyebrow">Agile Alliance, 2001</div>
+    <div class="blockquote" style="margin-bottom:36px;">
+      <p>"Individuals and interactions over processes and tools. Working software over comprehensive documentation. Customer collaboration over contract negotiation. Responding to change over following a plan."</p>
+      <cite>— THE AGILE MANIFESTO</cite>
+    </div>
+    <div class="grid grid-4" style="max-width:900px;width:100%;">
+      <div class="card" style="text-align:center;padding:16px;">
+        <div class="stat-num" style="font-size:2rem;">👥</div>
+        <div class="card-title" style="font-size:0.8rem;">People First</div>
+      </div>
+      <div class="card" style="text-align:center;padding:16px;">
+        <div class="stat-num" style="font-size:2rem;">🚀</div>
+        <div class="card-title" style="font-size:0.8rem;">Working Software</div>
+      </div>
+      <div class="card" style="text-align:center;padding:16px;">
+        <div class="stat-num" style="font-size:2rem;">🤝</div>
+        <div class="card-title" style="font-size:0.8rem;">Collaboration</div>
+      </div>
+      <div class="card accent-card" style="text-align:center;padding:16px;">
+        <div class="stat-num" style="font-size:2rem;">🔄</div>
+        <div class="card-title" style="font-size:0.8rem;">Embrace Change</div>
+      </div>
+    </div>
+    <div class="slide-label">AGILE</div>
+    <div class="slide-counter">05 / 25</div>
+  </div>
+
+  <!-- SLIDE 6: Scrum Framework -->
+  <div class="slide" id="slide-6">
+    <div class="section-header">
+      <div class="section-num">04</div>
+      <div>
+        <div class="section-title">Scrum <em>Framework</em></div>
+        <div class="section-sub">The most widely adopted Agile framework. Organized around time-boxed Sprints and three core roles.</div>
+      </div>
+    </div>
+    <div class="sprint-grid">
+      <div class="card blue-card">
+        <div class="card-title">👑 Product Owner</div>
+        <div class="card-body">Owns the product backlog. Prioritizes features based on business value, manages stakeholder expectations, and defines the product vision.</div>
+      </div>
+      <div class="card blue-card">
+        <div class="card-title">🧭 Scrum Master</div>
+        <div class="card-body">Servant-leader who facilitates Scrum ceremonies, removes impediments, and coaches the team on Agile principles and practices.</div>
+      </div>
+      <div class="card blue-card">
+        <div class="card-title">⚙️ Development Team</div>
+        <div class="card-body">Self-organizing, cross-functional group (3–9 people) responsible for delivering a potentially shippable increment every Sprint.</div>
+      </div>
+      <div class="card accent-card">
+        <div class="card-title">⏱ The Sprint</div>
+        <div class="card-body">Fixed 1–4 week iteration. Contains Planning, Daily Standups, Review, and Retrospective ceremonies. Produces a working increment.</div>
+      </div>
+    </div>
+    <div class="slide-label">SCRUM</div>
+    <div class="slide-counter">06 / 25</div>
+  </div>
+
+  <!-- SLIDE 7: Kanban -->
+  <div class="slide" id="slide-7">
+    <div class="section-header">
+      <div class="section-num">05</div>
+      <div>
+        <div class="section-title"><em>Kanban</em> — Visualize Your Flow</div>
+        <div class="section-sub">A flow-based method focused on limiting work-in-progress and achieving continuous delivery without fixed iterations.</div>
+      </div>
+    </div>
+    <div class="kanban">
+      <div class="kanban-col">
+        <div class="kanban-col-title col-todo">📋 Backlog</div>
+        <div class="kanban-card"><span class="kanban-tag">FEAT-012</span>User authentication module</div>
+        <div class="kanban-card"><span class="kanban-tag">BUG-045</span>Fix payment gateway timeout</div>
+        <div class="kanban-card"><span class="kanban-tag">FEAT-015</span>Export to CSV feature</div>
+      </div>
+      <div class="kanban-col">
+        <div class="kanban-col-title col-prog">⚡ In Progress <span style="color:var(--accent3);">[WIP: 2/3]</span></div>
+        <div class="kanban-card"><span class="kanban-tag">FEAT-010</span>Dashboard redesign</div>
+        <div class="kanban-card"><span class="kanban-tag">BUG-041</span>Memory leak in data parser</div>
+      </div>
+      <div class="kanban-col">
+        <div class="kanban-col-title col-todo">🔍 Review</div>
+        <div class="kanban-card"><span class="kanban-tag">FEAT-008</span>Notification system</div>
+      </div>
+      <div class="kanban-col">
+        <div class="kanban-col-title col-done">✅ Done</div>
+        <div class="kanban-card"><span class="kanban-tag">FEAT-005</span>Onboarding flow v2</div>
+        <div class="kanban-card"><span class="kanban-tag">FEAT-003</span>Multi-language support</div>
+      </div>
+    </div>
+    <div class="slide-label">KANBAN</div>
+    <div class="slide-counter">07 / 25</div>
+  </div>
+
+  <!-- SLIDE 8: Agile vs Waterfall -->
+  <div class="slide" id="slide-8">
+    <div class="section-header">
+      <div class="section-num">06</div>
+      <div>
+        <div class="section-title">Agile vs. <em>Waterfall</em></div>
+        <div class="section-sub">Neither is universally superior. Choosing the right approach depends on project context, team maturity, and stakeholder involvement.</div>
+      </div>
+    </div>
+    <table class="compare">
+      <thead>
+        <tr>
+          <th>Dimension</th>
+          <th>🌊 Waterfall</th>
+          <th>⚡ Agile</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td class="col-h">Requirements</td><td>Fixed upfront</td><td>Evolve iteratively</td></tr>
+        <tr><td class="col-h">Delivery</td><td>Single final release</td><td>Continuous increments</td></tr>
+        <tr><td class="col-h">Customer Involvement</td><td>Beginning & end</td><td>Throughout</td></tr>
+        <tr><td class="col-h">Change Tolerance</td><td>Costly & disruptive</td><td>Expected & welcomed</td></tr>
+        <tr><td class="col-h">Team Structure</td><td>Specialized silos</td><td>Cross-functional</td></tr>
+        <tr><td class="col-h">Best For</td><td>Stable, regulated domains</td><td>Complex, evolving products</td></tr>
+      </tbody>
+    </table>
+    <div class="slide-label">COMPARISON</div>
+    <div class="slide-counter">08 / 25</div>
+  </div>
+
+  <!-- SLIDE 9: Scope Management -->
+  <div class="slide" id="slide-9">
+    <div class="section-header">
+      <div class="section-num">07</div>
+      <div>
+        <div class="section-title">Scope <em>Management</em></div>
+        <div class="section-sub">Defining, controlling, and preventing unauthorized changes to project scope. Scope creep is the #1 killer of software projects.</div>
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="col-left">
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-title">📋 Work Breakdown Structure (WBS)</div>
+          <div class="card-body">Hierarchical decomposition of project deliverables into manageable components. Foundation for all planning activities.</div>
+        </div>
+        <div class="card">
+          <div class="card-title">📝 Scope Statement</div>
+          <div class="card-body">Documents deliverables, acceptance criteria, exclusions, and constraints. Becomes the project's north star.</div>
+        </div>
+      </div>
+      <div class="col-right">
+        <div class="card red-card" style="margin-bottom:16px;">
+          <div class="card-title">⚠️ Scope Creep</div>
+          <div class="card-body">Uncontrolled expansion of project scope without adjustment to time, cost, or resources. Often kills projects silently.</div>
+        </div>
+        <div class="card">
+          <div class="card-title">🔒 Change Control</div>
+          <div class="card-body">Formal process for evaluating, approving, and implementing scope changes. Every change has a cost — make it visible.</div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-label">SCOPE</div>
+    <div class="slide-counter">09 / 25</div>
+  </div>
+
+  <!-- SLIDE 10: Risk Management -->
+  <div class="slide" id="slide-10">
+    <div class="section-header">
+      <div class="section-num">08</div>
+      <div>
+        <div class="section-title">Risk <em>Management</em></div>
+        <div class="section-sub">Proactively identifying, analyzing, and responding to threats and opportunities across the project lifecycle.</div>
+      </div>
+    </div>
+    <div class="grid grid-2" style="max-width:900px;width:100%;">
+      <div class="card">
+        <div class="card-title">🔍 Identify</div>
+        <div class="card-body">Brainstorming sessions, checklists, expert interviews, and SWOT analysis to surface potential risks early.</div>
+      </div>
+      <div class="card">
+        <div class="card-title">📊 Analyze</div>
+        <div class="card-body">Assess probability × impact. Prioritize using the Risk Matrix. Differentiate high/medium/low risks.</div>
+      </div>
+      <div class="card">
+        <div class="card-title">🛡 Response Strategies</div>
+        <div class="card-body"><strong>Avoid</strong> — eliminate the risk. <strong>Mitigate</strong> — reduce probability/impact. <strong>Transfer</strong> — insurance/contracts. <strong>Accept</strong> — acknowledge and monitor.</div>
+      </div>
+      <div class="card accent-card">
+        <div class="card-title">📔 Risk Register</div>
+        <div class="card-body">Living document tracking all identified risks, owners, response plans, and current status. Review every sprint or milestone.</div>
+      </div>
+    </div>
+    <div class="slide-label">RISK</div>
+    <div class="slide-counter">10 / 25</div>
+  </div>
+
+  <!-- SLIDE 11: Estimation Techniques -->
+  <div class="slide" id="slide-11">
+    <div class="section-header">
+      <div class="section-num">09</div>
+      <div>
+        <div class="section-title">Estimation <em>Techniques</em></div>
+        <div class="section-sub">Software estimation is notoriously hard. Multiple techniques used together yield far better accuracy.</div>
+      </div>
+    </div>
+    <div class="grid grid-3" style="max-width:960px;width:100%;">
+      <div class="card">
+        <div class="card-title">🃏 Planning Poker</div>
+        <div class="card-body">Team consensus via modified Fibonacci sequence (1,2,3,5,8,13…). Encourages discussion and surfaces hidden complexity.</div>
+      </div>
+      <div class="card">
+        <div class="card-title">👕 T-Shirt Sizing</div>
+        <div class="card-body">XS, S, M, L, XL classifications for quick relative sizing of backlog items. Fast and lightweight for early-stage planning.</div>
+      </div>
+      <div class="card accent-card">
+        <div class="card-title">📐 Story Points</div>
+        <div class="card-body">Relative unit of effort incorporating complexity, risk, and uncertainty. Team-specific — don't compare across teams.</div>
+      </div>
+      <div class="card">
+        <div class="card-title">🔢 COCOMO</div>
+        <div class="card-body">Constructive Cost Model. Mathematical model estimating effort from lines of code and project type.</div>
+      </div>
+      <div class="card">
+        <div class="card-title">🧮 Function Points</div>
+        <div class="card-body">Measures software size based on functionality delivered to the user, independent of implementation language.</div>
+      </div>
+      <div class="card">
+        <div class="card-title">3️⃣ Three-Point (PERT)</div>
+        <div class="card-body">Uses Optimistic, Pessimistic, and Most Likely estimates: E = (O + 4M + P) / 6.</div>
+      </div>
+    </div>
+    <div class="slide-label">ESTIMATION</div>
+    <div class="slide-counter">11 / 25</div>
+  </div>
+
+  <!-- SLIDE 12: Scheduling -->
+  <div class="slide" id="slide-12">
+    <div class="section-header">
+      <div class="section-num">10</div>
+      <div>
+        <div class="section-title">Scheduling & <em>Critical Path</em></div>
+        <div class="section-sub">Transforming the WBS and estimates into an executable timeline that identifies bottlenecks and dependencies.</div>
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="col-left">
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-title">📅 Gantt Chart</div>
+          <div class="card-body">Visual bar chart showing tasks against time. Excellent for stakeholder communication and tracking milestones. Tool of choice for waterfall projects.</div>
+        </div>
+        <div class="card">
+          <div class="card-title">🔗 Network Diagram (PERT)</div>
+          <div class="card-body">Visualizes task dependencies and sequencing. Enables identification of parallel workstreams and scheduling optimizations.</div>
+        </div>
+      </div>
+      <div class="col-right">
+        <div class="card accent-card">
+          <div class="card-title">🔴 Critical Path Method (CPM)</div>
+          <div class="card-body">The longest sequence of dependent tasks determining the minimum project duration. Any delay on the critical path delays the project. Float = zero on critical tasks.</div>
+        </div>
+        <div class="card" style="margin-top:16px;">
+          <div class="card-title">🪤 Resource Leveling</div>
+          <div class="card-body">Adjusting the schedule to resolve resource conflicts — avoiding over-allocation while respecting critical path constraints.</div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-label">SCHEDULING</div>
+    <div class="slide-counter">12 / 25</div>
+  </div>
+
+  <!-- SLIDE 13: Earned Value Management -->
+  <div class="slide" id="slide-13">
+    <div class="section-header">
+      <div class="section-num">11</div>
+      <div>
+        <div class="section-title">Earned Value <em>Management</em></div>
+        <div class="section-sub">A quantitative method that integrates scope, schedule, and cost to objectively measure project performance.</div>
+      </div>
+    </div>
+    <div class="grid grid-3" style="margin-bottom:24px;max-width:960px;width:100%;">
+      <div class="card" style="text-align:center;">
+        <div class="stat-num">PV</div>
+        <div class="card-title">Planned Value</div>
+        <div class="card-body">Budgeted cost of work scheduled to date. The baseline.</div>
+      </div>
+      <div class="card" style="text-align:center;">
+        <div class="stat-num">EV</div>
+        <div class="card-title">Earned Value</div>
+        <div class="card-body">Budgeted cost of work actually completed. What you've "earned."</div>
+      </div>
+      <div class="card" style="text-align:center;">
+        <div class="stat-num">AC</div>
+        <div class="card-title">Actual Cost</div>
+        <div class="card-body">Real cost incurred to complete the work performed.</div>
+      </div>
+    </div>
+    <div class="code-block">
+      <span class="cm">// Key EVM Formulas</span><br>
+      <span class="kw">Cost Variance</span>        CV  = EV − AC    <span class="cm">// negative = over budget</span><br>
+      <span class="kw">Schedule Variance</span>    SV  = EV − PV    <span class="cm">// negative = behind schedule</span><br>
+      <span class="kw">Cost Perf. Index</span>     CPI = EV / AC    <span class="cm">// &lt;1 = over budget</span><br>
+      <span class="kw">Schedule Perf. Index</span> SPI = EV / PV    <span class="cm">// &lt;1 = behind schedule</span><br>
+      <span class="kw">Estimate at Completion</span> EAC = BAC / CPI  <span class="cm">// projected total cost</span>
+    </div>
+    <div class="slide-label">EVM</div>
+    <div class="slide-counter">13 / 25</div>
+  </div>
+
+  <!-- SLIDE 14: Stakeholder Management -->
+  <div class="slide" id="slide-14">
+    <div class="section-header">
+      <div class="section-num">12</div>
+      <div>
+        <div class="section-title">Stakeholder <em>Management</em></div>
+        <div class="section-sub">Identifying, analyzing, and strategically engaging everyone who affects or is affected by the project.</div>
+      </div>
+    </div>
+    <div class="grid grid-2" style="max-width:900px;width:100%;">
+      <div class="card">
+        <div class="card-title">🗺 Power–Interest Grid</div>
+        <div class="card-body">Plots stakeholders on Power vs. Interest axes:<br><br>
+          <strong>High Power, High Interest</strong> → Manage Closely<br>
+          <strong>High Power, Low Interest</strong> → Keep Satisfied<br>
+          <strong>Low Power, High Interest</strong> → Keep Informed<br>
+          <strong>Low Power, Low Interest</strong> → Monitor
+        </div>
+      </div>
+      <div class="col-right" style="display:flex;flex-direction:column;gap:16px;">
+        <div class="card">
+          <div class="card-title">📣 Communication Planning</div>
+          <div class="card-body">Define who gets what information, in what format, at what frequency, and through which channel. Tailor to each stakeholder group.</div>
+        </div>
+        <div class="card accent-card">
+          <div class="card-title">🧩 Engagement Strategies</div>
+          <div class="card-body">Unaware → Resistant → Neutral → Supportive → Leading. Move stakeholders toward active support through education, involvement, and transparency.</div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-label">STAKEHOLDERS</div>
+    <div class="slide-counter">14 / 25</div>
+  </div>
+
+  <!-- SLIDE 15: Team Dynamics -->
+  <div class="slide" id="slide-15">
+    <div class="section-header">
+      <div class="section-num">13</div>
+      <div>
+        <div class="section-title">Team Dynamics & <em>Leadership</em></div>
+        <div class="section-sub">High-performing teams don't happen by accident. They're built through deliberate culture, structure, and leadership.</div>
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="col-left">
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-title">🪜 Tuckman's Stages</div>
+          <div class="card-body">
+            <strong>Forming</strong> — polite, uncertain<br>
+            <strong>Storming</strong> — conflict, positioning<br>
+            <strong>Norming</strong> — cohesion, trust builds<br>
+            <strong>Performing</strong> — high output, flow<br>
+            <strong>Adjourning</strong> — wind down & reflect
+          </div>
+        </div>
+      </div>
+      <div class="col-right">
+        <div class="card accent-card" style="margin-bottom:16px;">
+          <div class="card-title">🎯 PM Leadership Styles</div>
+          <div class="card-body">
+            <strong>Servant Leadership</strong> — remove obstacles<br>
+            <strong>Transformational</strong> — inspire & motivate<br>
+            <strong>Transactional</strong> — structure & rewards<br>
+            <strong>Situational</strong> — adapt to team maturity
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">⚡ Psychological Safety</div>
+          <div class="card-body">Google's Project Aristotle found this is the #1 predictor of team effectiveness — ability to speak up without fear of punishment.</div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-label">TEAMS</div>
+    <div class="slide-counter">15 / 25</div>
+  </div>
+
+  <!-- SLIDE 16: SAFe / Scaled Agile -->
+  <div class="slide" id="slide-16">
+    <div class="section-header">
+      <div class="section-num">14</div>
+      <div>
+        <div class="section-title">Scaling Agile — <em>SAFe & LeSS</em></div>
+        <div class="section-sub">Frameworks for applying Agile principles across multiple teams working on a single large product or portfolio.</div>
+      </div>
+    </div>
+    <div class="grid grid-2" style="max-width:900px;width:100%;">
+      <div class="card blue-card">
+        <div class="card-title">🏗 SAFe — Scaled Agile Framework</div>
+        <div class="card-body">The most widely used enterprise scaling framework. Organizes teams into Agile Release Trains (ARTs) delivering Program Increments (PIs) every 8–12 weeks. Four configurations: Essential, Large Solution, Portfolio, Full SAFe.</div>
+      </div>
+      <div class="card blue-card">
+        <div class="card-title">🌿 LeSS — Large-Scale Scrum</div>
+        <div class="card-body">Minimalistic: apply Scrum with multiple teams on one product backlog. Emphasizes organizational simplicity over framework complexity. Up to 8 teams (LeSS) or more (LeSS Huge).</div>
+      </div>
+      <div class="card">
+        <div class="card-title">🎯 Disciplined Agile (DA)</div>
+        <div class="card-body">A toolkit-style approach that acknowledges context matters. Choose the right WoW (Way of Working) for your situation rather than prescribing one path.</div>
+      </div>
+      <div class="card accent-card">
+        <div class="card-title">📡 Key Coordination Mechanisms</div>
+        <div class="card-body">Scrum-of-Scrums, Communities of Practice, architecture runway, shared Definition of Done, PI Planning events, and cross-team retrospectives.</div>
+      </div>
+    </div>
+    <div class="slide-label">SCALING</div>
+    <div class="slide-counter">16 / 25</div>
+  </div>
+
+  <!-- SLIDE 17: DevOps & CI/CD -->
+  <div class="slide" id="slide-17">
+    <div class="section-header">
+      <div class="section-num">15</div>
+      <div>
+        <div class="section-title">DevOps & <em>CI/CD Pipeline</em></div>
+        <div class="section-sub">Bridging development and operations to achieve faster, more reliable software delivery through automation and culture change.</div>
+      </div>
+    </div>
+    <div class="steps" style="margin-bottom:28px;">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-title">Plan</div>
+        <div class="step-desc">Backlog refinement and sprint planning.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-title">Code</div>
+        <div class="step-desc">Feature branches, code review, merge.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-title">Build</div>
+        <div class="step-desc">Automated compile & artifact creation.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <div class="step-title">Test</div>
+        <div class="step-desc">Unit, integration, E2E test suites.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">5</div>
+        <div class="step-title">Release</div>
+        <div class="step-desc">Approval gates and staging environments.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">6</div>
+        <div class="step-title">Deploy</div>
+        <div class="step-desc">Automated deployment to production.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">7</div>
+        <div class="step-title">Monitor</div>
+        <div class="step-desc">Observability, alerting, feedback loops.</div>
+      </div>
+    </div>
+    <div class="grid grid-3" style="max-width:960px;width:100%;">
+      <div class="card" style="padding:16px;text-align:center;"><div class="card-title">DORA Metrics</div><div class="card-body">Deployment Frequency, Lead Time, MTTR, Change Failure Rate</div></div>
+      <div class="card accent-card" style="padding:16px;text-align:center;"><div class="card-title">Shift Left</div><div class="card-body">Move testing & security earlier in the development lifecycle to reduce cost of defects</div></div>
+      <div class="card" style="padding:16px;text-align:center;"><div class="card-title">Infrastructure as Code</div><div class="card-body">Terraform, Ansible — treat infra like software for repeatability and version control</div></div>
+    </div>
+    <div class="slide-label">DEVOPS</div>
+    <div class="slide-counter">17 / 25</div>
+  </div>
+
+  <!-- SLIDE 18: Quality Management -->
+  <div class="slide" id="slide-18">
+    <div class="section-header">
+      <div class="section-num">16</div>
+      <div>
+        <div class="section-title">Quality <em>Management</em></div>
+        <div class="section-sub">Quality must be planned and built in — not inspected in after the fact. The cost of prevention is always lower than the cost of failure.</div>
+      </div>
+    </div>
+    <div class="grid grid-3" style="max-width:960px;width:100%;">
+      <div class="card">
+        <div class="card-title">📐 Quality Planning</div>
+        <div class="card-body">Define quality standards, metrics, and processes upfront. Establish acceptance criteria before development begins.</div>
+      </div>
+      <div class="card">
+        <div class="card-title">🔬 Quality Assurance (QA)</div>
+        <div class="card-body">Process-focused: auditing processes and methodologies to ensure quality practices are being followed correctly.</div>
+      </div>
+      <div class="card">
+        <div class="card-title">🎯 Quality Control (QC)</div>
+        <div class="card-body">Product-focused: testing deliverables against standards to identify defects before delivery to customers.</div>
+      </div>
+      <div class="card">
+        <div class="card-title">🔁 TDD / BDD</div>
+        <div class="card-body">Test-Driven Development and Behavior-Driven Development embed quality into every development cycle from the first line of code.</div>
+      </div>
+      <div class="card accent-card">
+        <div class="card-title">📊 Cost of Quality</div>
+        <div class="card-body">Prevention + Appraisal costs vs. Internal Failure (bugs) + External Failure (customer defects). Invest in prevention to reduce failure costs exponentially.</div>
+      </div>
+      <div class="card">
+        <div class="card-title">🏆 CMMI</div>
+        <div class="card-body">Capability Maturity Model Integration. 5-level framework measuring process maturity from Initial (chaotic) to Optimizing (continuous improvement).</div>
+      </div>
+    </div>
+    <div class="slide-label">QUALITY</div>
+    <div class="slide-counter">18 / 25</div>
+  </div>
+
+  <!-- SLIDE 19: Communication -->
+  <div class="slide" id="slide-19">
+    <div class="section-header">
+      <div class="section-num">17</div>
+      <div>
+        <div class="section-title">Communication <em>Management</em></div>
+        <div class="section-sub">90% of a project manager's time is spent communicating. Poor communication causes 56% of project failures. (PMI, 2013)</div>
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="col-left">
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-title">📡 Communication Channels</div>
+          <div class="card-body">Formula: N(N–1)/2 channels for N stakeholders. 10 people = 45 channels. Complexity grows exponentially with team size — a core argument for small teams.</div>
+        </div>
+        <div class="card">
+          <div class="card-title">📊 Reporting Cadence</div>
+          <div class="card-body">Status reports, dashboards, sprint reviews, and milestone briefings keep stakeholders informed and aligned without micromanagement.</div>
+        </div>
+      </div>
+      <div class="col-right">
+        <div class="card accent-card" style="margin-bottom:16px;">
+          <div class="card-title">🎯 Communication Types</div>
+          <div class="card-body">
+            <strong>Formal/Informal</strong><br>
+            <strong>Vertical/Horizontal</strong><br>
+            <strong>Push</strong> — sent to recipients (email, reports)<br>
+            <strong>Pull</strong> — accessed on demand (wikis, repos)<br>
+            <strong>Interactive</strong> — meetings, real-time collaboration
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">🚧 Common Barriers</div>
+          <div class="card-body">Language differences, information overload, cultural assumptions, missing feedback loops, and unclear ownership of communication.</div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-label">COMMUNICATION</div>
+    <div class="slide-counter">19 / 25</div>
+  </div>
+
+  <!-- SLIDE 20: Lean Software -->
+  <div class="slide" id="slide-20">
+    <div class="section-header">
+      <div class="section-num">18</div>
+      <div>
+        <div class="section-title">Lean Software <em>Development</em></div>
+        <div class="section-sub">Adapted from Toyota's lean manufacturing principles. Eliminate waste, amplify learning, and deliver fast.</div>
+      </div>
+    </div>
+    <div class="grid grid-3" style="max-width:960px;width:100%;">
+      <div class="card"><div class="card-icon">🗑</div><div class="card-title">Eliminate Waste</div><div class="card-body">Remove anything that doesn't add value: unnecessary features, waiting, defects, over-processing, hand-offs.</div></div>
+      <div class="card"><div class="card-icon">📚</div><div class="card-title">Amplify Learning</div><div class="card-body">Short iterations, fast feedback, and experimentation as primary tools for discovery and knowledge-building.</div></div>
+      <div class="card accent-card"><div class="card-icon">⏳</div><div class="card-title">Decide Late</div><div class="card-body">Preserve optionality. Defer irreversible decisions until the last responsible moment when you have maximum information.</div></div>
+      <div class="card"><div class="card-icon">🚀</div><div class="card-title">Deliver Fast</div><div class="card-body">Value delivered late is value lost. Speed to market enables faster learning and competitive advantage.</div></div>
+      <div class="card"><div class="card-icon">👤</div><div class="card-title">Empower Teams</div><div class="card-body">Push decisions down to those closest to the work. Management's job is to create conditions for great work.</div></div>
+      <div class="card"><div class="card-icon">🔍</div><div class="card-title">See the Whole</div><div class="card-body">Optimize the entire value stream — not individual components. Local optimization often harms global throughput.</div></div>
+    </div>
+    <div class="slide-label">LEAN</div>
+    <div class="slide-counter">20 / 25</div>
+  </div>
+
+  <!-- SLIDE 21: Procurement & Contracts -->
+  <div class="slide" id="slide-21">
+    <div class="section-header">
+      <div class="section-num">19</div>
+      <div>
+        <div class="section-title">Procurement & <em>Vendor Management</em></div>
+        <div class="section-sub">Managing external resources, tools, and services that the project depends on. Contract type determines risk allocation.</div>
+      </div>
+    </div>
+    <table class="compare">
+      <thead>
+        <tr>
+          <th>Contract Type</th>
+          <th>Description</th>
+          <th>Buyer Risk</th>
+          <th>Seller Risk</th>
+          <th>Best When</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="col-h">Fixed Price (FP)</td>
+          <td>Set price for defined scope</td>
+          <td>Low</td>
+          <td>High</td>
+          <td>Scope is clear & stable</td>
+        </tr>
+        <tr>
+          <td class="col-h">Time & Materials (T&M)</td>
+          <td>Pay per hour + materials</td>
+          <td>High</td>
+          <td>Low</td>
+          <td>Scope is undefined or evolving</td>
+        </tr>
+        <tr>
+          <td class="col-h">Cost Plus (CPFF)</td>
+          <td>Cost + fixed fee</td>
+          <td>Medium</td>
+          <td>Medium</td>
+          <td>Research or complex projects</td>
+        </tr>
+        <tr>
+          <td class="col-h">Not to Exceed (NTE)</td>
+          <td>T&M with a cost ceiling</td>
+          <td>Medium</td>
+          <td>Medium</td>
+          <td>Budget control needed with flex</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="slide-label">PROCUREMENT</div>
+    <div class="slide-counter">21 / 25</div>
+  </div>
+
+  <!-- SLIDE 22: Metrics & KPIs -->
+  <div class="slide" id="slide-22">
+    <div class="section-header">
+      <div class="section-num">20</div>
+      <div>
+        <div class="section-title">Metrics & <em>KPIs</em></div>
+        <div class="section-sub">You can't manage what you can't measure. Choose metrics that drive behavior toward project goals — not just activity.</div>
+      </div>
+    </div>
+    <div class="grid grid-4" style="max-width:960px;width:100%;margin-bottom:24px;">
+      <div class="stat">
+        <div class="stat-num">71%</div>
+        <div class="stat-label">Agile orgs meet original goals more often (vs. 58% waterfall)</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num">2× </div>
+        <div class="stat-label">Faster time-to-market with CI/CD pipelines</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num">$48K</div>
+        <div class="stat-label">Average cost of a failed software project per KPMG</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num">30%</div>
+        <div class="stat-label">Projects that stay within original budget (Standish Report)</div>
+      </div>
+    </div>
+    <div class="pill-list">
+      <div class="pill">Velocity</div>
+      <div class="pill">Burn-Down Rate</div>
+      <div class="pill">Defect Density</div>
+      <div class="pill">Code Coverage</div>
+      <div class="pill">Lead Time</div>
+      <div class="pill">Cycle Time</div>
+      <div class="pill">Sprint Completion %</div>
+      <div class="pill">Customer Satisfaction (CSAT)</div>
+      <div class="pill">Deployment Frequency</div>
+      <div class="pill">Mean Time to Recovery</div>
+    </div>
+    <div class="slide-label">METRICS</div>
+    <div class="slide-counter">22 / 25</div>
+  </div>
+
+  <!-- SLIDE 23: Retrospectives & Continuous Improvement -->
+  <div class="slide" id="slide-23">
+    <div class="section-header">
+      <div class="section-num">21</div>
+      <div>
+        <div class="section-title">Retrospectives & <em>Continuous Improvement</em></div>
+        <div class="section-sub">The retrospective is the engine of organizational learning. Done well, it transforms failure into competitive advantage.</div>
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="col-left">
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-title">✅ Start / Stop / Continue</div>
+          <div class="card-body">Classic format. What new practices should we adopt? What's harming us that we should stop? What's working that we should protect?</div>
+        </div>
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-title">⛵ Sailboat / Speedboat</div>
+          <div class="card-body">Anchors = what slows us down. Winds = what propels us forward. Sun = aspirations. Rocks = risks ahead.</div>
+        </div>
+        <div class="card">
+          <div class="card-title">😊😐😢 Mood Board / Timeline</div>
+          <div class="card-body">Map emotions across the sprint timeline to identify moments of joy, frustration, and disengagement.</div>
+        </div>
+      </div>
+      <div class="col-right">
+        <div class="card accent-card" style="height:100%;">
+          <div class="card-title">The Deming Cycle (PDCA)</div>
+          <div class="card-body" style="font-size:1rem;line-height:2;">
+            <strong>Plan</strong> — Identify the problem and plan improvement<br>
+            <strong>Do</strong> — Implement the change at small scale<br>
+            <strong>Check</strong> — Measure results against expected outcomes<br>
+            <strong>Act</strong> — Standardize if successful, iterate if not<br><br>
+            The foundation of all continuous improvement frameworks including Kaizen, Lean, and Six Sigma.
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-label">IMPROVEMENT</div>
+    <div class="slide-counter">23 / 25</div>
+  </div>
+
+  <!-- SLIDE 24: Common Failure Patterns -->
+  <div class="slide" id="slide-24">
+    <div class="section-header">
+      <div class="section-num">22</div>
+      <div>
+        <div class="section-title">Why Projects <em>Fail</em></div>
+        <div class="section-sub">Understanding failure patterns is as important as knowing best practices. Most failure modes are predictable and preventable.</div>
+      </div>
+    </div>
+    <div class="grid grid-3" style="max-width:960px;width:100%;">
+      <div class="card red-card">
+        <div class="card-icon">🌊</div>
+        <div class="card-title">Scope Creep</div>
+        <div class="card-body">Uncontrolled feature additions without adjustment to time or budget. Prevention: strong change control process.</div>
+      </div>
+      <div class="card red-card">
+        <div class="card-icon">🙈</div>
+        <div class="card-title">Poor Requirements</div>
+        <div class="card-body">Vague, incomplete, or constantly shifting requirements cause rework. Prevention: invest in discovery and validation upfront.</div>
+      </div>
+      <div class="card red-card">
+        <div class="card-icon">📅</div>
+        <div class="card-title">Unrealistic Schedules</div>
+        <div class="card-body">Optimism bias leads to under-estimation. Prevention: use historical velocity, include buffers, and involve the team in estimation.</div>
+      </div>
+      <div class="card red-card">
+        <div class="card-icon">🤐</div>
+        <div class="card-title">Poor Communication</div>
+        <div class="card-body">Siloed teams, absent stakeholders, and avoided difficult conversations. Prevention: structured communication plans and psychological safety.</div>
+      </div>
+      <div class="card red-card">
+        <div class="card-icon">👨‍💼</div>
+        <div class="card-title">Lack of Executive Support</div>
+        <div class="card-body">Without a sponsor who can remove organizational blockers, projects stall on decisions and resources. Prevention: identify and engage sponsors early.</div>
+      </div>
+      <div class="card red-card">
+        <div class="card-icon">🔧</div>
+        <div class="card-title">Technical Debt</div>
+        <div class="card-body">Shortcuts accumulate until maintenance costs exceed new feature development. Prevention: allocate time for refactoring every sprint.</div>
+      </div>
+    </div>
+    <div class="slide-label">FAILURE MODES</div>
+    <div class="slide-counter">24 / 25</div>
+  </div>
+
+  <!-- SLIDE 25: Summary / Closing -->
+  <div class="slide" id="slide-25">
+    <svg class="bg-shape" style="bottom:-100px;left:-100px;opacity:0.03;" width="500" height="500" viewBox="0 0 500 500">
+      <rect x="50" y="50" width="400" height="400" fill="none" stroke="#e8ff47" stroke-width="1.5" rx="20"/>
+      <rect x="100" y="100" width="300" height="300" fill="none" stroke="#e8ff47" stroke-width="1" rx="12"/>
+      <rect x="150" y="150" width="200" height="200" fill="none" stroke="#e8ff47" stroke-width="1" rx="8"/>
+    </svg>
+    <div class="eyebrow">Course Summary</div>
+    <div class="headline" style="font-size:clamp(2rem,4.5vw,3.8rem);margin-bottom:20px;">The <em>PM Mindset</em></div>
+    <div class="divider"></div>
+    <div class="pill-list" style="margin-bottom:32px;">
+      <div class="pill">Iron Triangle</div>
+      <div class="pill">Waterfall</div>
+      <div class="pill">Agile Manifesto</div>
+      <div class="pill">Scrum</div>
+      <div class="pill">Kanban</div>
+      <div class="pill">Risk Register</div>
+      <div class="pill">Earned Value</div>
+      <div class="pill">Critical Path</div>
+      <div class="pill">Story Points</div>
+      <div class="pill">SAFe / LeSS</div>
+      <div class="pill">CI/CD</div>
+      <div class="pill">PDCA Cycle</div>
+      <div class="pill">Stakeholder Mapping</div>
+      <div class="pill">Lean Principles</div>
+      <div class="pill">DORA Metrics</div>
+    </div>
+    <div class="blockquote" style="max-width:700px;">
+      <p>"Plans are useless, but planning is indispensable."</p>
+      <cite>— DWIGHT D. EISENHOWER</cite>
+    </div>
+    <div class="slide-label">SOFTWARE PROJECT MANAGEMENT</div>
+    <div class="slide-counter">25 / 25</div>
+  </div>
+
+</div>
+
+<!-- Progress Bar -->
+<div class="progress-bar" id="progress"></div>
+
+<!-- Navigation -->
+<div class="nav">
+  <button class="nav-btn" id="prevBtn" onclick="changeSlide(-1)">←</button>
+  <div class="nav-dots" id="dots"></div>
+  <button class="nav-btn" id="nextBtn" onclick="changeSlide(1)">→</button>
+</div>
+
+<div class="hint">← → Arrow Keys to Navigate</div>
+
+<script>
+  const TOTAL = 25;
+  let current = 1;
+
+  const dots = document.getElementById('dots');
+  const progress = document.getElementById('progress');
+
+  // Build dots
+  for (let i = 1; i <= TOTAL; i++) {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === 1 ? ' active' : '');
+    d.onclick = () => goTo(i);
+    dots.appendChild(d);
+  }
+
+  function updateUI() {
+    document.querySelectorAll('.dot').forEach((d, i) => {
+      d.classList.toggle('active', i + 1 === current);
+    });
+    progress.style.width = ((current / TOTAL) * 100) + '%';
+  }
+
+  function goTo(n) {
+    if (n < 1 || n > TOTAL) return;
+    const prev = document.getElementById('slide-' + current);
+    prev.classList.remove('active');
+    prev.classList.add('exit');
+    setTimeout(() => prev.classList.remove('exit'), 500);
+
+    current = n;
+    const next = document.getElementById('slide-' + current);
+    next.classList.add('active');
+    updateUI();
+  }
+
+  function changeSlide(dir) { goTo(current + dir); }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') changeSlide(1);
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') changeSlide(-1);
+  });
+
+  // Touch swipe
+  let touchStartX = 0;
+  document.addEventListener('touchstart', e => touchStartX = e.touches[0].clientX);
+  document.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    if (Math.abs(dx) > 50) changeSlide(dx < 0 ? 1 : -1);
+  });
+
+  updateUI();
+</script>
+</body>
+</html>
